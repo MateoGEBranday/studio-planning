@@ -146,9 +146,11 @@ html, body { margin: 0; font-family: var(--font); color: var(--text); background
 .cell.dropping { background: rgba(255,195,0,0.18) !important; }
 .cell.is-current-col { background: rgba(255,195,0,0.04); }
 .blocks-layer { position: absolute; inset: 0; padding: 5px 3px; pointer-events: none; }
-.add-row-btn { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 50%; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--text-3); font-size: 20px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; transition: all 0.15s ease; font-family: inherit; font-weight: 500; z-index: 5; opacity: 0.6; }
-.client-row:hover .add-row-btn { opacity: 1; }
-.add-row-btn:hover { background: var(--sunny); border-color: var(--sunny); color: var(--cocoa); transform: translateY(-50%) scale(1.1); }
+.add-strip { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; display: grid; grid-template-columns: repeat(4, 1fr); pointer-events: none; z-index: 5; }
+.add-slot { display: flex; justify-content: center; align-items: center; pointer-events: none; }
+.add-row-btn { pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--text-3); font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; transition: all 0.15s ease; font-family: inherit; font-weight: 500; opacity: 0; }
+.client-row:hover .add-row-btn { opacity: 0.45; }
+.add-row-btn:hover { background: var(--sunny) !important; border-color: var(--sunny) !important; color: var(--cocoa) !important; opacity: 1 !important; transform: scale(1.15); }
 
 /* Blocks — match workload style: thin row, left color border, pastel tag */
 .block { position: absolute; border-radius: 7px; padding: 0 8px 0 8px; font-size: 11px; cursor: grab; user-select: none; background: var(--surface); pointer-events: all; overflow: hidden; transition: all 0.15s ease; box-shadow: 0 1px 3px rgba(13,60,93,0.07); border-left: 3px solid var(--border-strong); display: flex; align-items: center; gap: 6px; }
@@ -664,8 +666,9 @@ body.dragging-block .cell { transition: background 0.1s ease; }
     const dot = '<span class="dot" style="background:'+client.color+'"></span>';
     const actions = '<div class="actions"><button data-action="rename-client" data-client-id="'+client.id+'" title="rename">✎</button><button data-action="hide-client" data-client-id="'+client.id+'" title="hide">×</button></div>';
     const BH = 26, PAD = 4, GAP = 3;
+    const ADD_STRIP = 24; // reserved space at the bottom for the add buttons
     const count = laned.items.length;
-    const minH = Math.max(44, laned.laneCount * BH + (laned.laneCount - 1) * GAP + PAD * 2);
+    const minH = Math.max(50, laned.laneCount * BH + (laned.laneCount - 1) * GAP + PAD * 2 + ADD_STRIP);
     const borderL = pastel(client.color, 0.3);
     const tagBg = pastel(client.color, 0.5);
     const blockBg = pastel(client.color, 0.82);
@@ -703,7 +706,9 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       +     weeks.map((w,i) => '<div class="cell'+(w.isCurrent?' is-current-col':'')+'" data-client-id="'+client.id+'" data-week-iso="'+w.iso+'"></div>').join('')
       +   '</div>'
       +   '<div class="blocks-layer">' + blocksHTML + '</div>'
-      +   '<button class="add-row-btn" data-client-id="'+client.id+'" data-week-iso="'+weeks[0].iso+'" title="add block">+</button>'
+      +   '<div class="add-strip">'
+      +     weeks.map(w => '<div class="add-slot"><button class="add-row-btn" data-client-id="'+client.id+'" data-week-iso="'+w.iso+'" title="add block in this week">+</button></div>').join('')
+      +   '</div>'
       + '</div>'
       + '</div>';
   }
@@ -743,6 +748,10 @@ body.dragging-block .cell { transition: background 0.1s ease; }
     planRoot.querySelectorAll('.block[data-block-id]').forEach(el => {
       el.addEventListener('dragstart', e => {
         if (e.target.classList && (e.target.classList.contains('resize') || e.target.classList.contains('pill'))) { e.preventDefault(); return; }
+        const r = el.getBoundingClientRect();
+        // Remember where the mouse was within the block so the drop can land
+        // the block's LEFT edge (not the mouse point) on the target column.
+        window.__dragOffsetX = e.clientX - r.left;
         e.dataTransfer.setData('text/plain', JSON.stringify({ type:'block', blockId: el.dataset.blockId }));
         e.dataTransfer.effectAllowed = 'move';
         document.body.classList.add('dragging-block');
@@ -751,6 +760,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       el.addEventListener('dragend', e => {
         document.body.classList.remove('dragging-block');
         el.style.opacity = '';
+        window.__dragOffsetX = 0;
         planRoot.querySelectorAll('.cell.dropping').forEach(c => c.classList.remove('dropping'));
       });
       el.addEventListener('click', e => { if (e.target.closest('.resize') || e.target.closest('.pill') || e.target.closest('.asana-link')) return; openEditModal(el.dataset.blockId); });
@@ -771,7 +781,8 @@ body.dragging-block .cell { transition: background 0.1s ease; }
     planRoot.querySelectorAll('.cells-area').forEach(area => {
       function columnAt(e) {
         const rect = area.getBoundingClientRect();
-        const x = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left));
+        const offsetX = window.__dragOffsetX || 0;
+        const x = Math.max(0, Math.min(rect.width - 1, e.clientX - rect.left - offsetX));
         const idx = Math.floor((x / rect.width) * 4);
         const cells = area.querySelectorAll('.cell');
         return cells[idx];
