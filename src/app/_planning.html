@@ -626,7 +626,13 @@ body.dragging-block .cell { transition: background 0.1s ease; }
   function assignLanes(blocks, weeks) {
     const items = [];
     blocks.forEach(b => { const pos = blockVisible(b, weeks); if (pos) items.push({ block: b, pos }); });
+    // Blocks with an explicit lane (user positioned them) go first, in that
+    // order. Then the rest sort by alwaysOn and start, as before.
     items.sort((a,b) => {
+      const aHas = a.block.lane != null, bHas = b.block.lane != null;
+      if (aHas && bHas) return a.block.lane - b.block.lane;
+      if (aHas) return -1;
+      if (bHas) return 1;
       if (!!a.block.alwaysOn !== !!b.block.alwaysOn) return a.block.alwaysOn ? 1 : -1;
       return a.pos.start - b.pos.start || b.pos.span - a.pos.span;
     });
@@ -634,8 +640,16 @@ body.dragging-block .cell { transition: background 0.1s ease; }
     items.forEach(it => {
       const end = it.pos.start + it.pos.span - 1;
       let lane = -1;
-      for (let i=0; i<lanes.length; i++) {
-        if (lanes[i].every(o => o.end < it.pos.start || o.start > end)) { lane = i; break; }
+      // Honor explicit lane if it's free.
+      if (it.block.lane != null) {
+        const req = Math.max(0, it.block.lane|0);
+        while (lanes.length <= req) lanes.push([]);
+        if (lanes[req].every(o => o.end < it.pos.start || o.start > end)) lane = req;
+      }
+      if (lane === -1) {
+        for (let i=0; i<lanes.length; i++) {
+          if (lanes[i].every(o => o.end < it.pos.start || o.start > end)) { lane = i; break; }
+        }
       }
       if (lane === -1) { lane = lanes.length; lanes.push([]); }
       lanes[lane].push({ start: it.pos.start, end });
@@ -778,7 +792,15 @@ body.dragging-block .cell { transition: background 0.1s ease; }
         if (data.type !== 'block') return;
         snap();
         const b = state.blocks.find(x => x.id === data.blockId); if (!b) return;
-        b.startWeek = cell.dataset.weekIso; b.clientId = cell.dataset.clientId;
+        // Compute target lane from drop Y position so the user can place the
+        // block first, second, third, etc. within the row.
+        const areaRect = area.getBoundingClientRect();
+        const y = e.clientY - areaRect.top;
+        const BH = 26, GAP = 3, PAD = 4;
+        const targetLane = Math.max(0, Math.round((y - PAD) / (BH + GAP)));
+        b.startWeek = cell.dataset.weekIso;
+        b.clientId = cell.dataset.clientId;
+        b.lane = targetLane;
         render();
       });
     });
