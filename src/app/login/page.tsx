@@ -28,7 +28,7 @@ async function loginAction(formData: FormData) {
     // Admin password: unlock both tiers.
     setAdminCookie(makeSessionToken());
     setViewerCookie(makeSessionToken());
-    redirect(safeNext === "/" ? "/admin" : safeNext);
+    redirect(safeNext);
   }
   if (checkViewerPassword(pw)) {
     setViewerCookie(makeSessionToken());
