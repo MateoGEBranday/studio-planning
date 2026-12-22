@@ -1,7 +1,9 @@
 // Read + write the planning state as a single JSON blob in Upstash. Anyone
 // with the viewer cookie can read and write; the admin cookie is only
-// required to reset the state (DELETE).
+// required to reset the state (DELETE). On every write we publish to Ably
+// so other open browsers refresh immediately.
 import { NextResponse } from "next/server";
+import Ably from "ably";
 import { isAdmin, isViewer } from "@/lib/auth";
 import { redis, PLANNING_KEY } from "@/lib/redis";
 
@@ -26,7 +28,17 @@ export async function POST(req: Request) {
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "state must be an object" }, { status: 400 });
   }
+  const clientId = req.headers.get("x-client-id") || "";
   await redis().set(PLANNING_KEY, JSON.stringify(body));
+  // Fan out to other viewers via Ably. Fire-and-forget: if Ably is down we
+  // still saved to Upstash successfully.
+  try {
+    const key = process.env.ABLY_API_KEY;
+    if (key) {
+      const rest = new Ably.Rest({ key });
+      await rest.channels.get("planning").publish("state-updated", { at: Date.now(), from: clientId });
+    }
+  } catch {}
   return NextResponse.json({ ok: true });
 }
 

@@ -154,7 +154,7 @@ html, body { margin: 0; font-family: var(--font); color: var(--text); background
 .block { position: absolute; border-radius: 7px; padding: 0 8px 0 8px; font-size: 11px; cursor: grab; user-select: none; background: var(--surface); pointer-events: all; overflow: hidden; transition: all 0.15s ease; box-shadow: 0 1px 3px rgba(13,60,93,0.07); border-left: 3px solid var(--border-strong); display: flex; align-items: center; gap: 6px; }
 .block:hover { box-shadow: 0 2px 6px rgba(13,60,93,0.15); transform: translateY(-1px); }
 .block:active { cursor: grabbing; }
-.block.no-brief { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.4), rgba(255,255,255,0.4) 4px, rgba(174,207,230,0.2) 4px, rgba(174,207,230,0.2) 8px); }
+.block.no-brief { background: repeating-linear-gradient(45deg, rgba(255,255,255,0.9), rgba(255,255,255,0.9) 4px, rgba(174,207,230,0.35) 4px, rgba(174,207,230,0.35) 8px); }
 .block .tag { padding: 1px 6px; border-radius: 4px; font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text); white-space: nowrap; flex-shrink: 0; line-height: 1.6; }
 .block .title { font-weight: 500; font-size: 11.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.005em; color: var(--text); flex: 1; min-width: 0; }
 .block.no-brief .title { color: var(--text-2); font-style: italic; }
@@ -651,7 +651,8 @@ body.dragging-block .cell { transition: background 0.1s ease; }
     const count = laned.items.length;
     const minH = Math.max(44, laned.laneCount * BH + (laned.laneCount - 1) * GAP + PAD * 2);
     const borderL = pastel(client.color, 0.3);
-    const tagBg = pastel(client.color, 0.68);
+    const tagBg = pastel(client.color, 0.5);
+    const blockBg = pastel(client.color, 0.82);
 
     let blocksHTML = '';
     laned.items.forEach(it => {
@@ -664,7 +665,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       const noBrief = b.hasBrief ? '' : ' no-brief';
       const ao = b.alwaysOn ? ' always-on' : '';
       blocksHTML += '<div class="block'+noBrief+spansL+spansR+ao+'" draggable="true" data-block-id="'+b.id+'" '
-        + 'style="left:calc('+leftPct+'% + 3px);width:calc('+widthPct+'% - 6px);top:'+top+'px;height:'+BH+'px;border-left-color:'+borderL+';">'
+        + 'style="left:calc('+leftPct+'% + 3px);width:calc('+widthPct+'% - 6px);top:'+top+'px;height:'+BH+'px;border-left-color:'+borderL+';'+(b.hasBrief?'background:'+blockBg+';':'')+'">'
         + '<div class="resize left" data-block-id="'+b.id+'" data-edge="left"></div>'
         + '<div class="resize right" data-block-id="'+b.id+'" data-edge="right"></div>'
         + (b.alwaysOn ? '<span class="tag" style="background:'+tagBg+';">aon</span>' : '')

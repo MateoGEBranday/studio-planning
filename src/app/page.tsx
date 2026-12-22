@@ -32,9 +32,11 @@ function patchForBackend(html: string): string {
   );
 
   // 2) Debounce the save() to POST to /api/state instead of writing localStorage.
+  //    Include a stable client id header so we can ignore our own Ably echo.
   p = p.replace(
     /function save\(\) \{ try \{ localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\); \} catch\(e\)\{\} \}/,
-    `let __saveTimer; function save() { clearTimeout(__saveTimer); __saveTimer = setTimeout(() => { fetch('/api/state', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', body: JSON.stringify(state) }).catch(()=>{}); }, 400); }`
+    `window.__clientId = window.__clientId || (Math.random().toString(36).slice(2) + Date.now().toString(36));
+    let __saveTimer; function save() { clearTimeout(__saveTimer); __saveTimer = setTimeout(() => { fetch('/api/state', { method:'POST', headers:{'Content-Type':'application/json','x-client-id':window.__clientId}, credentials:'same-origin', body: JSON.stringify(state) }).catch(()=>{}); }, 400); }`
   );
 
   // 3) Reset button: DELETE the remote state then reload.
@@ -72,22 +74,49 @@ function patchForBackend(html: string): string {
     }
   } catch(e) {}
   render();
-  setInterval(async () => {
+  // Realtime: subscribe to Ably "planning" channel. When any other viewer
+  // writes, re-fetch state from Upstash and re-render. We ignore our own
+  // echo by comparing the \`from\` client id.
+  async function __pullAndRender() {
     try {
       const r = await fetch('/api/state', { credentials: 'same-origin' });
       if (!r.ok) return;
       const { state: remote } = await r.json();
       if (!remote || typeof remote !== 'object') return;
-      const localSer = JSON.stringify({ c: state.clients, p: state.people, b: state.blocks });
-      const remSer = JSON.stringify({ c: remote.clients, p: remote.people, b: remote.blocks });
-      if (localSer !== remSer) {
-        if (remote.clients) state.clients = remote.clients;
-        if (remote.people) state.people = remote.people;
-        if (remote.blocks) state.blocks = remote.blocks;
-        render();
-      }
+      if (remote.clients) state.clients = remote.clients;
+      if (remote.people) state.people = remote.people;
+      if (remote.blocks) state.blocks = remote.blocks;
+      render();
     } catch(e) {}
-  }, 10000);
+  }
+  (function connectAbly() {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.ably.com/lib/ably.min-2.js';
+    s.onload = async () => {
+      try {
+        const Ably = window.Ably;
+        const client = new Ably.Realtime({
+          authCallback: async (td, cb) => {
+            try {
+              const r = await fetch('/api/ably-token', { credentials: 'same-origin' });
+              if (!r.ok) return cb('token fetch failed', null);
+              const tr = await r.json();
+              cb(null, tr);
+            } catch(e){ cb(String(e), null); }
+          },
+        });
+        const ch = client.channels.get('planning');
+        ch.subscribe('state-updated', msg => {
+          const from = msg && msg.data && msg.data.from;
+          if (from && from === window.__clientId) return;
+          __pullAndRender();
+        });
+      } catch(e) {}
+    };
+    document.head.appendChild(s);
+  })();
+  // Fallback: in case Ably ever misses a beat, also poll every 60s.
+  setInterval(__pullAndRender, 60000);
 })();`
   );
 
