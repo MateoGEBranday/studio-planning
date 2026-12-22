@@ -881,7 +881,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
   }
   function endResize() { resizeState = null; document.removeEventListener('mousemove', onResize); document.removeEventListener('mouseup', endResize); document.body.style.cursor = ''; document.body.style.userSelect = ''; }
 
-  function createBlockAt(clientId, weekIso) { snap(); const b = { id: uid(), title:'New block', type:'campaign', clientId, alwaysOn: false, startWeek: weekIso, duration: 1, hasBrief: false, launchDate:'', team:[], note:'' }; state.blocks.push(b); render(); openEditModal(b.id); }
+  function createBlockAt(clientId, weekIso) { snap(); const b = { id: uid(), title:'', type:'campaign', clientId, alwaysOn: false, startWeek: weekIso, duration: 1, hasBrief: false, launchDate:'', team:[], note:'' }; state.blocks.push(b); render(); openEditModal(b.id); }
 
   function openEditModal(blockId) {
     const b = state.blocks.find(x => x.id === blockId); if (!b) return;
@@ -890,7 +890,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
     const typeOpts = [['campaign','special campaign'],['always-on','always on'],['email','email'],['paid','paid'],['organic','organic'],['video','video']].map(t => '<option value="'+t[0]+'" '+(b.type===t[0]?'selected':'')+'>'+t[1]+'</option>').join('');
     bg.innerHTML = '<div class="modal">'
       + '<h2>edit block</h2>'
-      + '<div class="field"><label>name</label><input id="m-title" value="'+esc(b.title)+'"></div>'
+      + '<div class="field"><label>name</label><input id="m-title" placeholder="e.g. Chinese New Year" value="'+esc(b.title)+'"></div>'
       + '<div class="row"><div class="field"><label>account</label><select id="m-client">'+clientOpts+'</select></div><div class="field"><label>type</label><select id="m-type">'+typeOpts+'</select></div></div>'
       + '<div class="row"><div class="field"><label>weeks</label><input type="number" min="1" max="16" id="m-dur" value="'+b.duration+'"></div><div class="field"><label>always on</label><select id="m-always"><option value="no" '+(b.alwaysOn?'':'selected')+'>no</option><option value="yes" '+(b.alwaysOn?'selected':'')+'>yes</option></select></div></div>'
       + '<div class="row"><div class="field"><label>key date / launch</label><input type="date" id="m-launch" value="'+(b.launchDate||'')+'"></div><div class="field"><label>brief</label><select id="m-brief"><option value="yes" '+(b.hasBrief?'selected':'')+'>with brief</option><option value="no" '+(!b.hasBrief?'selected':'')+'>no brief</option></select></div></div>'
@@ -919,7 +919,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       b.note = bg.querySelector('#m-note').value;
       close(); render();
     });
-    setTimeout(() => bg.querySelector('#m-title').focus(), 10);
+    setTimeout(() => { const i = bg.querySelector('#m-title'); i.focus(); i.select(); }, 10);
   }
 
   document.getElementById('prev').addEventListener('click', () => { if (state.weekOffset > 0) { state.weekOffset--; render(); } });
