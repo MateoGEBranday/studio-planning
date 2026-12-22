@@ -32,11 +32,17 @@ function patchForBackend(html: string): string {
   );
 
   // 2) Debounce the save() to POST to /api/state instead of writing localStorage.
-  //    Include a stable client id header so we can ignore our own Ably echo.
+  //    - 150ms debounce so typical edits coalesce but persist fast
+  //    - saveNow() for immediate flush (create/delete), and a beforeunload
+  //      beacon so a quick refresh doesn't drop a pending debounced save.
   p = p.replace(
     /function save\(\) \{ try \{ localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\); \} catch\(e\)\{\} \}/,
     `window.__clientId = window.__clientId || (Math.random().toString(36).slice(2) + Date.now().toString(36));
-    let __saveTimer; function save() { clearTimeout(__saveTimer); __saveTimer = setTimeout(() => { fetch('/api/state', { method:'POST', headers:{'Content-Type':'application/json','x-client-id':window.__clientId}, credentials:'same-origin', body: JSON.stringify(state) }).catch(()=>{}); }, 400); }`
+    function __postState(body) { return fetch('/api/state', { method:'POST', headers:{'Content-Type':'application/json','x-client-id':window.__clientId}, credentials:'same-origin', body }).then(r => { if (!r.ok) console.error('save failed', r.status); return r; }).catch(e => console.error('save error', e)); }
+    let __saveTimer, __pendingBody = null;
+    function save() { __pendingBody = JSON.stringify(state); clearTimeout(__saveTimer); __saveTimer = setTimeout(() => { const b = __pendingBody; __pendingBody = null; __postState(b); }, 150); }
+    function saveNow() { clearTimeout(__saveTimer); const b = JSON.stringify(state); __pendingBody = null; return __postState(b); }
+    window.addEventListener('beforeunload', () => { if (__pendingBody) { try { navigator.sendBeacon('/api/state', new Blob([__pendingBody], { type:'application/json' })); } catch(e){} } });`
   );
 
   // 3) Reset button: DELETE the remote state then reload.
