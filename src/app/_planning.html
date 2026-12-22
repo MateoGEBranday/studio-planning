@@ -161,6 +161,8 @@ html, body { margin: 0; font-family: var(--font); color: var(--text); background
 .block .pills { display: flex; gap: 2px; align-items: center; flex-wrap: nowrap; flex-shrink: 0; }
 .block .launch { font-size: 10px; color: var(--text-3); font-weight: 500; white-space: nowrap; letter-spacing: 0.01em; flex-shrink: 0; }
 .block .launch::before { content: '→ '; opacity: 0.6; }
+.block .asana-link { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; background: #F06A6A; color: #FFFFFF; font-size: 10px; font-weight: 700; text-decoration: none; flex-shrink: 0; transition: transform 0.15s ease; cursor: pointer; }
+.block .asana-link:hover { transform: scale(1.15); background: #E05555; }
 
 .pill { height: 17px; min-width: 17px; padding: 0 5px; border-radius: 999px; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; letter-spacing: 0.02em; cursor: pointer; border: 1px solid transparent; line-height: 1; transition: all 0.15s ease; flex-shrink: 0; }
 .pill.team { background: #E0E7FF; color: #3730A3; border-color: #A5B4FC; }
@@ -549,7 +551,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
           el.style.opacity = '0.4';
         });
         el.addEventListener('dragend', () => { document.body.classList.remove('dragging-block'); el.style.opacity = ''; });
-        el.addEventListener('click', e => { if (e.target.closest('.pill')) return; openEditModal(el.dataset.blockId); });
+        el.addEventListener('click', e => { if (e.target.closest('.pill') || e.target.closest('.asana-link')) return; openEditModal(el.dataset.blockId); });
         attachPillHandlers(el);
       });
     }
@@ -686,6 +688,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
         + '<span class="title">'+esc(b.title)+'</span>'
         + '<span class="pills">'+renderPills(b)+'</span>'
         + (b.launchDate ? '<span class="launch">'+fmtDate(b.launchDate)+'</span>' : '')
+        + (b.asanaLink ? '<a class="asana-link" href="'+esc(b.asanaLink)+'" target="_blank" rel="noopener" title="open in asana" draggable="false">↗</a>' : '')
         + '</div>';
     });
 
@@ -750,7 +753,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
         el.style.opacity = '';
         planRoot.querySelectorAll('.cell.dropping').forEach(c => c.classList.remove('dropping'));
       });
-      el.addEventListener('click', e => { if (e.target.closest('.resize') || e.target.closest('.pill')) return; openEditModal(el.dataset.blockId); });
+      el.addEventListener('click', e => { if (e.target.closest('.resize') || e.target.closest('.pill') || e.target.closest('.asana-link')) return; openEditModal(el.dataset.blockId); });
       attachPillHandlers(el);
     });
     planRoot.querySelectorAll('.add-row-btn').forEach(btn => {
@@ -880,6 +883,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       + '<div class="row"><div class="field"><label>account</label><select id="m-client">'+clientOpts+'</select></div><div class="field"><label>type</label><select id="m-type">'+typeOpts+'</select></div></div>'
       + '<div class="row"><div class="field"><label>weeks</label><input type="number" min="1" max="16" id="m-dur" value="'+b.duration+'"></div><div class="field"><label>always on</label><select id="m-always"><option value="no" '+(b.alwaysOn?'':'selected')+'>no</option><option value="yes" '+(b.alwaysOn?'selected':'')+'>yes</option></select></div></div>'
       + '<div class="row"><div class="field"><label>key date / launch</label><input type="date" id="m-launch" value="'+(b.launchDate||'')+'"></div><div class="field"><label>brief</label><select id="m-brief"><option value="yes" '+(b.hasBrief?'selected':'')+'>with brief</option><option value="no" '+(!b.hasBrief?'selected':'')+'>no brief</option></select></div></div>'
+      + '<div class="field"><label>asana link</label><input type="url" id="m-asana" placeholder="https://app.asana.com/..." value="'+esc(b.asanaLink||'')+'"></div>'
       + '<div class="field"><label>creative team</label><div class="assignee-picker" id="m-team">'+state.people.map(p => '<span class="picker-chip '+((b.team||[]).includes(p.id)?'active':'')+'" data-pid="'+p.id+'">'+esc(p.initials)+' · '+esc(p.name)+'</span>').join('')+'</div></div>'
       + '<div class="field"><label>notes / dependencies</label><textarea id="m-note" placeholder="e.g. depends on another deliverable">'+esc(b.note||'')+'</textarea></div>'
       + '<div class="actions"><button class="btn danger" id="m-del">delete</button><div style="flex:1"></div><button class="btn" id="m-cancel">cancel</button><button class="btn primary" id="m-save">save</button></div>'
@@ -899,6 +903,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       b.alwaysOn = bg.querySelector('#m-always').value === 'yes';
       b.launchDate = bg.querySelector('#m-launch').value;
       b.hasBrief = bg.querySelector('#m-brief').value === 'yes';
+      b.asanaLink = bg.querySelector('#m-asana').value.trim();
       b.team = [...bg.querySelectorAll('#m-team .picker-chip.active')].map(c => c.dataset.pid);
       b.note = bg.querySelector('#m-note').value;
       close(); render();
