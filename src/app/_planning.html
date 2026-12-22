@@ -146,9 +146,9 @@ html, body { margin: 0; font-family: var(--font); color: var(--text); background
 .cell.dropping { background: rgba(255,195,0,0.18) !important; }
 .cell.is-current-col { background: rgba(255,195,0,0.04); }
 .blocks-layer { position: absolute; inset: 0; padding: 5px 3px; pointer-events: none; }
-.add-btn { position: absolute; bottom: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; border: 1px dashed var(--border-strong); background: transparent; color: var(--text-3); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; opacity: 0; transition: all 0.15s ease; font-family: inherit; }
+.add-btn { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 50%; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--text-3); font-size: 20px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; opacity: 0; transition: all 0.15s ease; font-family: inherit; font-weight: 500; }
 .cell:hover .add-btn { opacity: 1; }
-.add-btn:hover { background: var(--sunny); border-color: var(--sunny); color: var(--cocoa); opacity: 1 !important; transform: scale(1.1); }
+.add-btn:hover { background: var(--sunny); border-color: var(--sunny); color: var(--cocoa); opacity: 1 !important; transform: translate(-50%, -50%) scale(1.1); }
 
 /* Blocks — match workload style: thin row, left color border, pastel tag */
 .block { position: absolute; border-radius: 7px; padding: 0 8px 0 8px; font-size: 11px; cursor: grab; user-select: none; background: var(--surface); pointer-events: all; overflow: hidden; transition: all 0.15s ease; box-shadow: 0 1px 3px rgba(13,60,93,0.07); border-left: 3px solid var(--border-strong); display: flex; align-items: center; gap: 6px; }
