@@ -146,9 +146,9 @@ html, body { margin: 0; font-family: var(--font); color: var(--text); background
 .cell.dropping { background: rgba(255,195,0,0.18) !important; }
 .cell.is-current-col { background: rgba(255,195,0,0.04); }
 .blocks-layer { position: absolute; inset: 0; padding: 5px 3px; pointer-events: none; }
-.add-btn { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 50%; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--text-3); font-size: 20px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; opacity: 0; transition: all 0.15s ease; font-family: inherit; font-weight: 500; }
-.cell:hover .add-btn { opacity: 1; }
-.add-btn:hover { background: var(--sunny); border-color: var(--sunny); color: var(--cocoa); opacity: 1 !important; transform: translate(-50%, -50%) scale(1.1); }
+.add-row-btn { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 50%; border: 1px dashed var(--border-strong); background: var(--surface); color: var(--text-3); font-size: 20px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; transition: all 0.15s ease; font-family: inherit; font-weight: 500; z-index: 5; opacity: 0.6; }
+.client-row:hover .add-row-btn { opacity: 1; }
+.add-row-btn:hover { background: var(--sunny); border-color: var(--sunny); color: var(--cocoa); transform: translateY(-50%) scale(1.1); }
 
 /* Blocks — match workload style: thin row, left color border, pastel tag */
 .block { position: absolute; border-radius: 7px; padding: 0 8px 0 8px; font-size: 11px; cursor: grab; user-select: none; background: var(--surface); pointer-events: all; overflow: hidden; transition: all 0.15s ease; box-shadow: 0 1px 3px rgba(13,60,93,0.07); border-left: 3px solid var(--border-strong); display: flex; align-items: center; gap: 6px; }
@@ -697,9 +697,10 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       + '</div>'
       + '<div class="cells-area" style="min-height:'+minH+'px;">'
       +   '<div class="cell-grid">'
-      +     weeks.map((w,i) => '<div class="cell'+(w.isCurrent?' is-current-col':'')+'" data-client-id="'+client.id+'" data-week-iso="'+w.iso+'"><button class="add-btn" data-client-id="'+client.id+'" data-week-iso="'+w.iso+'" title="add block">+</button></div>').join('')
+      +     weeks.map((w,i) => '<div class="cell'+(w.isCurrent?' is-current-col':'')+'" data-client-id="'+client.id+'" data-week-iso="'+w.iso+'"></div>').join('')
       +   '</div>'
       +   '<div class="blocks-layer">' + blocksHTML + '</div>'
+      +   '<button class="add-row-btn" data-client-id="'+client.id+'" data-week-iso="'+weeks[0].iso+'" title="add block">+</button>'
       + '</div>'
       + '</div>';
   }
@@ -752,7 +753,7 @@ body.dragging-block .cell { transition: background 0.1s ease; }
       el.addEventListener('click', e => { if (e.target.closest('.resize') || e.target.closest('.pill')) return; openEditModal(el.dataset.blockId); });
       attachPillHandlers(el);
     });
-    planRoot.querySelectorAll('.add-btn').forEach(btn => {
+    planRoot.querySelectorAll('.add-row-btn').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
         createBlockAt(btn.dataset.clientId, btn.dataset.weekIso);
