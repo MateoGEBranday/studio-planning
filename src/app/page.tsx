@@ -38,11 +38,46 @@ function patchForBackend(html: string): string {
   p = p.replace(
     /function save\(\) \{ try \{ localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\); \} catch\(e\)\{\} \}/,
     `window.__clientId = window.__clientId || (Math.random().toString(36).slice(2) + Date.now().toString(36));
-    function __postState(body) { return fetch('/api/state', { method:'POST', headers:{'Content-Type':'application/json','x-client-id':window.__clientId}, credentials:'same-origin', body }).then(r => { if (!r.ok) console.error('save failed', r.status); return r; }).catch(e => console.error('save error', e)); }
-    let __saveTimer, __pendingBody = null;
-    function save() { __pendingBody = JSON.stringify(state); clearTimeout(__saveTimer); __saveTimer = setTimeout(() => { const b = __pendingBody; __pendingBody = null; __postState(b); }, 150); }
-    function saveNow() { clearTimeout(__saveTimer); const b = JSON.stringify(state); __pendingBody = null; return __postState(b); }
-    window.addEventListener('beforeunload', () => { if (__pendingBody) { try { navigator.sendBeacon('/api/state', new Blob([__pendingBody], { type:'application/json' })); } catch(e){} } });`
+    function __serializeState() {
+      // Only persist the fields that matter — drop history/future (local only)
+      // so we never hit Upstash value-size limits even after many actions.
+      return JSON.stringify({
+        clients: state.clients,
+        people: state.people,
+        blocks: state.blocks,
+        holidays: state.holidays,
+        weekOffset: state.weekOffset,
+        filters: state.filters,
+      });
+    }
+    async function __postState(body) {
+      try {
+        const r = await fetch('/api/state', { method:'POST', headers:{'Content-Type':'application/json','x-client-id':window.__clientId}, credentials:'same-origin', body });
+        if (!r.ok) { const t = await r.text().catch(()=>''); console.error('save failed', r.status, t); return false; }
+        return true;
+      } catch(e) { console.error('save network error', e); return false; }
+    }
+    let __saveTimer, __pendingBody = null, __lastSavedBody = null;
+    function save() {
+      if (window.__suppressSave) return;
+      const body = __serializeState();
+      // De-dupe: if the serialized state hasn't changed since the last save,
+      // skip the network round-trip entirely. Prevents Ably echo loops.
+      if (body === __lastSavedBody) return;
+      __pendingBody = body;
+      clearTimeout(__saveTimer);
+      __saveTimer = setTimeout(() => {
+        const b = __pendingBody; __pendingBody = null;
+        __lastSavedBody = b;
+        __postState(b);
+      }, 150);
+    }
+    function saveNow() { clearTimeout(__saveTimer); const b = __serializeState(); __pendingBody = null; __lastSavedBody = b; return __postState(b); }
+    function __flushPending() { if (!__pendingBody) return; try { navigator.sendBeacon('/api/state', new Blob([__pendingBody], { type:'application/json' })); } catch(e){} }
+    window.addEventListener('beforeunload', __flushPending);
+    window.addEventListener('pagehide', __flushPending);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') __flushPending(); });
+    window.__saveNow = saveNow;`
   );
 
   // 3) Reset button: DELETE the remote state then reload.
@@ -82,7 +117,8 @@ function patchForBackend(html: string): string {
   render();
   // Realtime: subscribe to Ably "planning" channel. When any other viewer
   // writes, re-fetch state from Upstash and re-render. We ignore our own
-  // echo by comparing the \`from\` client id.
+  // echo by comparing the \`from\` client id, AND avoid the save→broadcast
+  // feedback loop by suppressing save() during the triggered render.
   async function __pullAndRender() {
     try {
       const r = await fetch('/api/state', { credentials: 'same-origin' });
@@ -92,7 +128,8 @@ function patchForBackend(html: string): string {
       if (remote.clients) state.clients = remote.clients;
       if (remote.people) state.people = remote.people;
       if (remote.blocks) state.blocks = remote.blocks;
-      render();
+      window.__suppressSave = true;
+      try { render(); } finally { window.__suppressSave = false; }
     } catch(e) {}
   }
   (function connectAbly() {
