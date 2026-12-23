@@ -1,7 +1,7 @@
 // Issues a short-lived Ably token so the browser can subscribe to realtime
 // updates on the "planning" channel without ever seeing ABLY_API_KEY.
 import { NextResponse } from "next/server";
-import Ably from "ably";
+import * as Ably from "ably";
 import { isViewer } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

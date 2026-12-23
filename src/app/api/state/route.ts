@@ -3,7 +3,7 @@
 // required to reset the state (DELETE). On every write we publish to Ably
 // so other open browsers refresh immediately.
 import { NextResponse } from "next/server";
-import Ably from "ably";
+import * as Ably from "ably";
 import { isAdmin, isViewer } from "@/lib/auth";
 import { redis, PLANNING_KEY } from "@/lib/redis";
 
